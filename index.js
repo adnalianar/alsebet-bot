@@ -1,8 +1,17 @@
 const crypto = require("crypto");
+const http = require("http");
 const TelegramBot = require("node-telegram-bot-api");
 
 const TOKEN = process.env.BOT_TOKEN;
+const PORT = process.env.PORT || 3000;
 const CARD_NUMBER = "4169 7388 5934 7480";
+
+http.createServer((req, res) => {
+  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("alsebet_bot Web Service is running");
+}).listen(PORT, () => {
+  console.log(`Web Service ${PORT} portunda aktivdir.`);
+});
 
 if (!TOKEN) {
   console.error("Xəta: BOT_TOKEN mühit dəyişəni təyin edilməyib.");
