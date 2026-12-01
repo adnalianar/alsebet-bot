@@ -1,0 +1,15 @@
+{
+  "name": "alsebet-bot",
+  "version": "1.0.0",
+  "description": "ALSEPET Store Telegram Bot (Node.js)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "node-telegram-bot-api": "^0.66.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
