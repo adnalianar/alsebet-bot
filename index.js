@@ -3,7 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 
 const TOKEN = process.env.BOT_TOKEN || "9125304243:AAHGxP2CVQKBFUkheoiYZb7B6_Ej1XMYTFI";
-const ADMIN_CHAT_ID = Number(process.env.ADMIN_CHAT_ID || 8896331803);
+const ADMIN_CHAT_ID = Number(process.env.ADMIN_CHAT_ID || 1580270121);
 const PORT = process.env.PORT || 3000;
 
 if (!TOKEN) {
