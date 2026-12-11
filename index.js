@@ -47,6 +47,7 @@ app.get("/api/check-premium/:userId", (req, res) => {
 
 bot.onText(/\/start/, async (msg) => {
   const chatId = msg.chat.id;
+  console.log(`/start gəldi -> chatId: ${chatId}`);
 
   try {
     if (chatId === ADMIN_CHAT_ID) {
@@ -71,7 +72,14 @@ bot.on("message", async (msg) => {
   if (!msg.text || msg.text.startsWith("/start") || msg.photo) return;
 
   const senderId = msg.from?.id;
-  if (!senderId || senderId === ADMIN_CHAT_ID) return;
+  console.log(`Mesaj gəldi -> kimdən: ${senderId}, mətn: "${msg.text}"`);
+
+  if (!senderId) return;
+
+  if (senderId === ADMIN_CHAT_ID) {
+    await bot.sendMessage(ADMIN_CHAT_ID, `Admin mesajı qəbul edildi: ${msg.text}`).catch(() => {});
+    return;
+  }
 
   const senderName =
     [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || "İstifadəçi";
@@ -85,14 +93,17 @@ bot.on("message", async (msg) => {
 
   try {
     await bot.sendMessage(ADMIN_CHAT_ID, forwardText);
+    await bot.sendMessage(senderId, "✅ Mesajınız göndərildi.");
   } catch (err) {
     console.error("Mətni adminə göndərmə xətası:", err.message);
+    await bot.sendMessage(senderId, "❌ Mesaj göndərilərkən xəta baş verdi.").catch(() => {});
   }
 });
 
 // İstifadəçi şəkil atanda işləyir
 bot.on("photo", async (msg) => {
   const senderId = msg.from.id;
+  console.log(`Şəkil gəldi -> kimdən: ${senderId}`);
 
   if (senderId === ADMIN_CHAT_ID) {
     await bot.sendMessage(ADMIN_CHAT_ID, "Şəkil qəbul olundu (admin göndərişi).").catch(() => {});
