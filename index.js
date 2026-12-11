@@ -25,7 +25,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// Gözləyən sorğular və təsdiqlənmiş premium hash-lər
 const pendingRequests = new Map();
 const premiumUsers = new Map();
 
@@ -38,7 +37,6 @@ app.get("/", (req, res) => {
   res.status(200).send("ALSEBET Bot aktivdir ✅");
 });
 
-// Tətbiq/sayt bu endpoint vasitəsilə istifadəçinin premium hash-ini yoxlaya bilər
 app.get("/api/check-premium/:userId", (req, res) => {
   const data = premiumUsers.get(Number(req.params.userId));
   if (!data) {
@@ -47,31 +45,57 @@ app.get("/api/check-premium/:userId", (req, res) => {
   return res.status(200).json({ premium: true, ...data });
 });
 
-// /start komandası
 bot.onText(/\/start/, async (msg) => {
   const chatId = msg.chat.id;
 
-  if (chatId === ADMIN_CHAT_ID) {
+  try {
+    if (chatId === ADMIN_CHAT_ID) {
+      await bot.sendMessage(
+        chatId,
+        "Salam 👋 İstifadəçilərdən gələn mesaj və şəkillər bura düşəcək."
+      );
+      return;
+    }
+
     await bot.sendMessage(
       chatId,
-      "Salam Anar 👋 İstifadəçilərdən gələn şəkillər bura düşəcək. Altındakı '✅ Hə' və ya '❌ Yox' düyməsi ilə qərar verə bilərsən."
+      "Salam! Mesajını və ya şəklinizi göndərə bilərsiniz."
     );
-    return;
+  } catch (err) {
+    console.error("/start cavab xətası:", err.message);
   }
+});
 
-  await bot.sendMessage(
-    chatId,
-    "Salam! Premium sorğu üçün zəhmət olmasa şəkil göndər. Admin təsdiqləsə sənə hash kod gələcək."
-  );
+// Adi mətn mesajlarını ADMIN_CHAT_ID-yə göndərir
+bot.on("message", async (msg) => {
+  if (!msg.text || msg.text.startsWith("/start") || msg.photo) return;
+
+  const senderId = msg.from?.id;
+  if (!senderId || senderId === ADMIN_CHAT_ID) return;
+
+  const senderName =
+    [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || "İstifadəçi";
+  const usernameTag = msg.from.username ? `@${msg.from.username}` : "yoxdur";
+
+  const forwardText =
+    `💬 Yeni Mesaj\n` +
+    `Kimdən: ${senderName} (${usernameTag})\n` +
+    `User ID: ${senderId}\n` +
+    `Mətn: ${msg.text}`;
+
+  try {
+    await bot.sendMessage(ADMIN_CHAT_ID, forwardText);
+  } catch (err) {
+    console.error("Mətni adminə göndərmə xətası:", err.message);
+  }
 });
 
 // İstifadəçi şəkil atanda işləyir
 bot.on("photo", async (msg) => {
   const senderId = msg.from.id;
 
-  // Əgər şəkli admin özü atırsa, təkrar özünə yönləndirməsin
   if (senderId === ADMIN_CHAT_ID) {
-    await bot.sendMessage(ADMIN_CHAT_ID, "Şəkil qəbul olundu (admin göndərişi).");
+    await bot.sendMessage(ADMIN_CHAT_ID, "Şəkil qəbul olundu (admin göndərişi).").catch(() => {});
     return;
   }
 
@@ -92,34 +116,34 @@ bot.on("photo", async (msg) => {
     status: "pending"
   });
 
-  await bot.sendMessage(
-    senderId,
-    "⏳ Şəklin göndərildi. Admin təsdiqini gözlə..."
-  );
+  try {
+    await bot.sendMessage(senderId, "⏳ Şəklin göndərildi. Admin təsdiqini gözlə...");
 
-  const caption =
-    `📩 Yeni Premium Sorğusu\n` +
-    `Sorğu ID: ${reqId}\n` +
-    `İstifadəçi: ${senderName} (${usernameTag})\n` +
-    `User ID: ${senderId}`;
+    const caption =
+      `📩 Yeni Premium Sorğusu\n` +
+      `Sorğu ID: ${reqId}\n` +
+      `İstifadəçi: ${senderName} (${usernameTag})\n` +
+      `User ID: ${senderId}`;
 
-  await bot.sendPhoto(ADMIN_CHAT_ID, bestPhoto.file_id, {
-    caption,
-    reply_markup: {
-      inline_keyboard: [
-        [
-          { text: "✅ Hə", callback_data: `yes:${reqId}` },
-          { text: "❌ Yox", callback_data: `no:${reqId}` }
+    await bot.sendPhoto(ADMIN_CHAT_ID, bestPhoto.file_id, {
+      caption,
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "✅ Hə", callback_data: `yes:${reqId}` },
+            { text: "❌ Yox", callback_data: `no:${reqId}` }
+          ]
         ]
-      ]
-    }
-  });
+      }
+    });
+  } catch (err) {
+    console.error("Şəkli adminə göndərmə xətası:", err.message);
+  }
 });
 
-// Admin "Hə" və ya "Yox" basanda işləyir
 bot.on("callback_query", async (query) => {
   if (query.from.id !== ADMIN_CHAT_ID) {
-    await bot.answerCallbackQuery(query.id, { text: "İcazəniz yoxdur.", show_alert: true });
+    await bot.answerCallbackQuery(query.id, { text: "İcazəniz yoxdur.", show_alert: true }).catch(() => {});
     return;
   }
 
@@ -127,58 +151,59 @@ bot.on("callback_query", async (query) => {
   const item = pendingRequests.get(reqId);
 
   if (!item) {
-    await bot.answerCallbackQuery(query.id, { text: "Sorğu tapılmadı." });
+    await bot.answerCallbackQuery(query.id, { text: "Sorğu tapılmadı." }).catch(() => {});
     return;
   }
 
   if (item.status !== "pending") {
-    await bot.answerCallbackQuery(query.id, { text: "Bu sorğuya artıq cavab verilib." });
+    await bot.answerCallbackQuery(query.id, { text: "Bu sorğuya artıq cavab verilib." }).catch(() => {});
     return;
   }
 
-  if (decision === "yes") {
-    const hashCode = generateHash(item.userId);
-    item.status = "approved";
+  try {
+    if (decision === "yes") {
+      const hashCode = generateHash(item.userId);
+      item.status = "approved";
 
-    premiumUsers.set(item.userId, {
-      hash: hashCode,
-      premium: true,
-      approvedAt: new Date().toISOString()
-    });
+      premiumUsers.set(item.userId, {
+        hash: hashCode,
+        premium: true,
+        approvedAt: new Date().toISOString()
+      });
 
-    await bot.sendMessage(
-      item.userId,
-      `🎉 Sorğun təsdiqləndi! Premium hesabın aktivləşdirildi.\n\n` +
-        `🔑 Sənin Hash Kodun:\n${hashCode}\n\n` +
-        `Bu kodu tətbiqdə/saytda istifadə edə bilərsən.`
-    );
+      await bot.sendMessage(
+        item.userId,
+        `🎉 Sorğun təsdiqləndi! Premium hesabın aktivləşdirildi.\n\n` +
+          `🔑 Sənin Hash Kodun:\n${hashCode}\n\n` +
+          `Bu kodu tətbiqdə/saytda istifadə edə bilərsən.`
+      );
 
-    await bot.editMessageCaption(
-      `${query.message.caption || ""}\n\nNəticə: ✅ HƏ (Hash göndərildi: ${hashCode})`,
-      {
-        chat_id: query.message.chat.id,
-        message_id: query.message.message_id
-      }
-    );
+      await bot.editMessageCaption(
+        `${query.message.caption || ""}\n\nNəticə: ✅ HƏ (Hash göndərildi: ${hashCode})`,
+        {
+          chat_id: query.message.chat.id,
+          message_id: query.message.message_id
+        }
+      );
 
-    await bot.answerCallbackQuery(query.id, { text: "Təsdiqləndi və hash göndərildi!" });
-  } else if (decision === "no") {
-    item.status = "rejected";
+      await bot.answerCallbackQuery(query.id, { text: "Təsdiqləndi və hash göndərildi!" });
+    } else if (decision === "no") {
+      item.status = "rejected";
 
-    await bot.sendMessage(
-      item.userId,
-      "❌ Sorğun rədd edildi. Premium status verilmədi."
-    );
+      await bot.sendMessage(item.userId, "❌ Sorğun rədd edildi. Premium status verilmədi.");
 
-    await bot.editMessageCaption(
-      `${query.message.caption || ""}\n\nNəticə: ❌ YOX (Rədd edildi)`,
-      {
-        chat_id: query.message.chat.id,
-        message_id: query.message.message_id
-      }
-    );
+      await bot.editMessageCaption(
+        `${query.message.caption || ""}\n\nNəticə: ❌ YOX (Rədd edildi)`,
+        {
+          chat_id: query.message.chat.id,
+          message_id: query.message.message_id
+        }
+      );
 
-    await bot.answerCallbackQuery(query.id, { text: "Rədd edildi." });
+      await bot.answerCallbackQuery(query.id, { text: "Rədd edildi." });
+    }
+  } catch (err) {
+    console.error("Callback emalı xətası:", err.message);
   }
 });
 
@@ -191,7 +216,7 @@ bot.getMe()
     console.log(`Bot aktivdir: @${me.username}`);
     return bot.sendMessage(
       ADMIN_CHAT_ID,
-      `🚀 ${me.first_name} (@${me.username}) işə düşdü və sənin hesabına qoşuldu!`
+      `🚀 ${me.first_name} (@${me.username}) işə düşdü və qoşuldu!`
     );
   })
   .catch((err) => {
